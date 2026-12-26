@@ -1,0 +1,38 @@
+name: rag-app
+
+services:
+  backend:
+    build: ./backend            # build from backend/Dockerfile
+    image: rag-backend          # name of the resulting image
+    env_file: .env              # injects OPENAI_API_KEY (never baked into the image)
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - rag_data:/data          # uploads + ChromaDB survive restarts
+    # ports:
+    # - "8000:8000"             # expose API to your PC (for /docs). Optional!
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: rag-frontend
+    environment:
+      BACKEND_URL: http://backend:8000   # service name = hostname on the Compose network
+    ports:
+      - "8501:8501"
+    depends_on:
+      backend:
+        condition: service_healthy       # wait until /health passes
+    restart: unless-stopped
+
+volumes:
+  rag_data:
+    name: rag_data              # reuse the volume from Step 7, so your chunks are kept
+
+    
